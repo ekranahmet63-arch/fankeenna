@@ -1,0 +1,406 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything unless explicitly permitted below
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Hardened Helpers
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() && request.auth.token.email == 'ekranahmet63@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidSessionId(sessionId) {
+      return sessionId is string && sessionId.size() >= 10 && sessionId.size() <= 20 && sessionId.matches('^thursday-[1-4]$');
+    }
+
+    function isValidCodeHash(hash) {
+      return hash is string && hash.size() == 64 && hash.matches('^[a-f0-9]{64}$');
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints
+    // -------------------------------------------------------------------------
+    function isValidAdmin(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdBy', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.role in ['super_admin', 'admin'] &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasAll([
+          'festivalName', 'organization', 'tagline', 'websiteUrl',
+          'address', 'email', 'phone', 'socialHandle',
+          'defaultEventTime', 'festivalStatus', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'festivalName', 'organization', 'tagline', 'websiteUrl',
+          'address', 'email', 'phone', 'socialHandle',
+          'defaultEventTime', 'festivalStatus', 'updatedAt'
+        ]) &&
+        data.festivalName is string && data.festivalName.size() >= 2 && data.festivalName.size() <= 120 &&
+        data.organization is string && data.organization.size() >= 2 && data.organization.size() <= 120 &&
+        data.tagline is string && data.tagline.size() >= 2 && data.tagline.size() <= 240 &&
+        data.websiteUrl is string && data.websiteUrl.size() >= 5 && data.websiteUrl.size() <= 200 &&
+        data.address is string && data.address.size() >= 5 && data.address.size() <= 240 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.phone is string && data.phone.size() >= 4 && data.phone.size() <= 40 &&
+        data.socialHandle is string && data.socialHandle.size() >= 2 && data.socialHandle.size() <= 80 &&
+        data.defaultEventTime is string && data.defaultEventTime.size() >= 3 && data.defaultEventTime.size() <= 40 &&
+        data.festivalStatus in ['upcoming', 'live', 'completed'] &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidScreeningSession(data) {
+      return data.keys().hasAll([
+          'sessionNumber', 'title', 'subtitle', 'date', 'time',
+          'isActive', 'votingOpen', 'hasStartedVoting', 'isCompleted', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'sessionNumber', 'title', 'subtitle', 'date', 'time',
+          'isActive', 'votingOpen', 'hasStartedVoting', 'isCompleted', 'updatedAt'
+        ]) &&
+        data.sessionNumber is int && data.sessionNumber >= 1 && data.sessionNumber <= 4 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+        data.subtitle is string && data.subtitle.size() <= 160 &&
+        data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.time is string && data.time.size() >= 3 && data.time.size() <= 40 &&
+        data.isActive is bool &&
+        data.votingOpen is bool &&
+        data.hasStartedVoting is bool &&
+        data.isCompleted is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFilm(data) {
+      return data.keys().hasAll([
+          'sessionId', 'slotNumber', 'title', 'description', 'genre',
+          'director', 'durationMinutes', 'posterUrl', 'published',
+          'sessionActive', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'sessionId', 'slotNumber', 'title', 'description', 'genre',
+          'director', 'durationMinutes', 'posterUrl', 'posterMode', 'published',
+          'sessionActive', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidSessionId(data.sessionId) &&
+        data.slotNumber is int && data.slotNumber >= 1 && data.slotNumber <= 3 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 600 &&
+        data.genre is string && data.genre.size() >= 1 && data.genre.size() <= 60 &&
+        data.director is string && data.director.size() <= 120 &&
+        data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 300 &&
+        data.posterUrl is string && data.posterUrl.size() >= 1 && data.posterUrl.size() <= 2000 &&
+        (!('posterMode' in data) || data.posterMode in ['framed_image', 'complete_poster']) &&
+        data.published is bool &&
+        data.sessionActive is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidParticipant(data) {
+      return data.keys().hasAll(['name', 'code', 'codeHash', 'active', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'code', 'codeHash', 'active', 'createdAt', 'updatedAt']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.code is string && data.code.size() >= 4 && data.code.size() <= 32 && data.code.matches('^[A-Z0-9-]+$') &&
+        isValidCodeHash(data.codeHash) &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidParticipantLookup(data) {
+      return data.keys().hasAll(['participantId', 'displayName', 'active', 'updatedAt']) &&
+        data.keys().hasOnly(['participantId', 'displayName', 'active', 'updatedAt']) &&
+        isValidId(data.participantId) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.active is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRating(data) {
+      return data.keys().hasAll(['sessionId', 'filmId', 'participantId', 'codeHash', 'score', 'createdAt']) &&
+        data.keys().hasOnly(['sessionId', 'filmId', 'participantId', 'codeHash', 'score', 'createdAt']) &&
+        isValidSessionId(data.sessionId) &&
+        isValidId(data.filmId) &&
+        isValidId(data.participantId) &&
+        isValidCodeHash(data.codeHash) &&
+        data.score is int && data.score >= 1 && data.score <= 5 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidRatingReceipt(data) {
+      return data.keys().hasAll(['sessionId', 'filmId', 'codeHash', 'rated', 'createdAt']) &&
+        data.keys().hasOnly(['sessionId', 'filmId', 'codeHash', 'rated', 'createdAt']) &&
+        isValidSessionId(data.sessionId) &&
+        isValidId(data.filmId) &&
+        isValidCodeHash(data.codeHash) &&
+        data.rated == true &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidWinner(data) {
+      return data.keys().hasAll([
+          'sessionId', 'sessionNumber', 'sessionTitle', 'sessionDate',
+          'winnerParticipantId', 'winnerName', 'eligibleCount',
+          'drawProofHash', 'published', 'drawnByUid', 'drawnAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'sessionId', 'sessionNumber', 'sessionTitle', 'sessionDate',
+          'winnerParticipantId', 'winnerName', 'eligibleCount',
+          'drawProofHash', 'published', 'drawnByUid', 'drawnAt', 'updatedAt'
+        ]) &&
+        isValidSessionId(data.sessionId) &&
+        data.sessionNumber is int && data.sessionNumber >= 1 && data.sessionNumber <= 4 &&
+        data.sessionTitle is string && data.sessionTitle.size() >= 2 && data.sessionTitle.size() <= 120 &&
+        data.sessionDate is string && data.sessionDate.size() == 10 && data.sessionDate.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        isValidId(data.winnerParticipantId) &&
+        data.winnerName is string && data.winnerName.size() >= 1 && data.winnerName.size() <= 120 &&
+        data.eligibleCount is int && data.eligibleCount >= 1 &&
+        data.drawProofHash is string && data.drawProofHash.size() >= 16 && data.drawProofHash.size() <= 128 &&
+        data.published is bool &&
+        isValidId(data.drawnByUid) &&
+        data.drawnAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['action', 'actorUid', 'actorEmail', 'targetType', 'targetId', 'details', 'createdAt']) &&
+        data.keys().hasOnly(['action', 'actorUid', 'actorEmail', 'targetType', 'targetId', 'details', 'createdAt']) &&
+        data.action is string && data.action.size() >= 2 && data.action.size() <= 80 &&
+        isValidId(data.actorUid) &&
+        data.actorEmail is string && data.actorEmail.size() >= 3 && data.actorEmail.size() <= 160 &&
+        data.targetType is string && data.targetType.size() >= 2 && data.targetType.size() <= 60 &&
+        isValidId(data.targetId) &&
+        data.details is string && data.details.size() >= 1 && data.details.size() <= 500 &&
+        data.createdAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+
+    // Connection health probe document only
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, create, update, delete: if false;
+    }
+
+    // Admins
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isSignedIn() && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId) && isAdmin() && isValidAdmin(incoming()) &&
+        incoming().uid == adminId &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(adminId) && isAdmin() && isValidAdmin(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'email']);
+      allow delete: if isValidId(adminId) && isAdmin() && adminId != request.auth.uid;
+    }
+
+    // Festival public configuration
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'festival';
+      allow list: if false;
+      allow create: if isValidId(settingId) && settingId == 'festival' && isAdmin() &&
+        isValidSettings(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId) && settingId == 'festival' && isAdmin() &&
+        isValidSettings(incoming()) && incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'festivalName', 'organization', 'tagline', 'websiteUrl',
+          'address', 'email', 'phone', 'socialHandle',
+          'defaultEventTime', 'festivalStatus', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // Screening Sessions (thursday-1 .. thursday-4)
+    match /screeningSessions/{sessionId} {
+      allow get: if isValidSessionId(sessionId);
+      allow list: if resource.data.sessionNumber >= 1 && resource.data.sessionNumber <= 4;
+      allow create: if isValidSessionId(sessionId) && isAdmin() &&
+        isValidScreeningSession(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidSessionId(sessionId) && isAdmin() &&
+        isValidScreeningSession(incoming()) &&
+        incoming().sessionNumber == existing().sessionNumber &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'subtitle', 'date', 'time', 'isActive',
+          'votingOpen', 'hasStartedVoting', 'isCompleted', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // Films (strictly max 3 per Thursday via deterministic slot ID)
+    match /films/{filmId} {
+      allow get: if isValidId(filmId) && (
+        isAdmin() || (existing().published == true && existing().sessionActive == true)
+      );
+      allow list: if isAdmin() || (
+        resource.data.published == true && resource.data.sessionActive == true
+      );
+      allow create: if isValidId(filmId) && isAdmin() &&
+        isValidFilm(incoming()) &&
+        filmId == incoming().sessionId + '_slot_' + string(incoming().slotNumber) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/screeningSessions/$(incoming().sessionId));
+      allow update: if isValidId(filmId) && isAdmin() &&
+        isValidFilm(incoming()) &&
+        incoming().sessionId == existing().sessionId &&
+        incoming().slotNumber == existing().slotNumber &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'genre', 'director',
+          'durationMinutes', 'posterUrl', 'posterMode', 'published', 'sessionActive', 'updatedAt'
+        ]);
+      allow delete: if isValidId(filmId) && isAdmin() &&
+        get(/databases/$(database)/documents/screeningSessions/$(existing().sessionId)).data.hasStartedVoting == false;
+    }
+
+    // Participants (strictly admin-only, contains plaintext codes & names)
+    match /participants/{participantId} {
+      allow get: if isValidId(participantId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(participantId) && isAdmin() &&
+        isValidParticipant(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(participantId) && isAdmin() &&
+        isValidParticipant(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'code', 'codeHash', 'active', 'updatedAt'
+        ]);
+      allow delete: if isValidId(participantId) && isAdmin();
+    }
+
+    // Participant Lookup (single-get only by SHA-256 codeHash, zero listing)
+    match /participantLookup/{codeHash} {
+      allow get: if isValidCodeHash(codeHash);
+      allow list: if false;
+      allow create: if isValidCodeHash(codeHash) && isAdmin() &&
+        isValidParticipantLookup(incoming()) &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/participants/$(incoming().participantId));
+      allow update: if isValidCodeHash(codeHash) && isAdmin() &&
+        isValidParticipantLookup(incoming()) &&
+        incoming().participantId == existing().participantId &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'active', 'updatedAt']);
+      allow delete: if isValidCodeHash(codeHash) && isAdmin();
+    }
+
+    // Ratings (strictly private: admin-only read/list; atomic verified-code create)
+    match /ratings/{ratingId} {
+      allow get: if isValidId(ratingId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(ratingId) &&
+        isValidRating(incoming()) &&
+        ratingId == incoming().sessionId + '_' + incoming().filmId + '_' + incoming().participantId &&
+        incoming().createdAt == request.time &&
+        get(/databases/$(database)/documents/participantLookup/$(incoming().codeHash)).data.active == true &&
+        get(/databases/$(database)/documents/participantLookup/$(incoming().codeHash)).data.participantId == incoming().participantId &&
+        get(/databases/$(database)/documents/screeningSessions/$(incoming().sessionId)).data.isActive == true &&
+        get(/databases/$(database)/documents/screeningSessions/$(incoming().sessionId)).data.votingOpen == true &&
+        get(/databases/$(database)/documents/films/$(incoming().filmId)).data.sessionId == incoming().sessionId &&
+        get(/databases/$(database)/documents/films/$(incoming().filmId)).data.published == true &&
+        get(/databases/$(database)/documents/films/$(incoming().filmId)).data.sessionActive == true &&
+        existsAfter(/databases/$(database)/documents/ratingReceipts/$(incoming().sessionId + '_' + incoming().filmId + '_' + incoming().codeHash));
+      allow update: if false;
+      allow delete: if isValidId(ratingId) && isAdmin();
+    }
+
+    // Scoreless Rating Receipts (single-get only by deterministic hash ID, zero listing)
+    match /ratingReceipts/{receiptId} {
+      allow get: if isValidId(receiptId);
+      allow list: if false;
+      allow create: if isValidId(receiptId) &&
+        isValidRatingReceipt(incoming()) &&
+        receiptId == incoming().sessionId + '_' + incoming().filmId + '_' + incoming().codeHash &&
+        incoming().createdAt == request.time &&
+        existsAfter(/databases/$(database)/documents/ratings/$(
+          incoming().sessionId + '_' + incoming().filmId + '_' +
+          get(/databases/$(database)/documents/participantLookup/$(incoming().codeHash)).data.participantId
+        ));
+      allow update: if false;
+      allow delete: if isValidId(receiptId) && isAdmin();
+    }
+
+    // Winners (one per Thursday session, publicly visible only when published == true)
+    match /winners/{sessionId} {
+      allow get: if isValidSessionId(sessionId) && (isAdmin() || existing().published == true);
+      allow list: if isAdmin() || resource.data.published == true;
+      allow create: if isValidSessionId(sessionId) && isAdmin() &&
+        isValidWinner(incoming()) &&
+        incoming().sessionId == sessionId &&
+        incoming().drawnByUid == request.auth.uid &&
+        incoming().drawnAt == request.time &&
+        incoming().updatedAt == request.time &&
+        get(/databases/$(database)/documents/screeningSessions/$(sessionId)).data.votingOpen == false;
+      allow update: if isValidSessionId(sessionId) && isAdmin() &&
+        isValidWinner(incoming()) &&
+        incoming().sessionId == existing().sessionId &&
+        incoming().sessionNumber == existing().sessionNumber &&
+        incoming().winnerParticipantId == existing().winnerParticipantId &&
+        incoming().winnerName == existing().winnerName &&
+        incoming().eligibleCount == existing().eligibleCount &&
+        incoming().drawProofHash == existing().drawProofHash &&
+        incoming().drawnByUid == existing().drawnByUid &&
+        incoming().drawnAt == existing().drawnAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['published', 'updatedAt']);
+      allow delete: if isValidSessionId(sessionId) && isAdmin();
+    }
+
+    // Immutable Audit Logs (admin-only)
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) && isAdmin() &&
+        isValidAuditLog(incoming()) &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

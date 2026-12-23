@@ -1,0 +1,8 @@
+{
+  "name": "Fankeenna Film Festival",
+  "description": "Official platform for Fankeenna Film Festival — four Thursday evenings of cinema in December 2026 in Hargeisa, Somaliland.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

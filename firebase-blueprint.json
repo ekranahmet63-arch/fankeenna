@@ -1,0 +1,255 @@
+{
+  "entities": {
+    "Admin": {
+      "title": "Admin",
+      "description": "Authorized festival administrator account.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 254 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["super_admin", "admin"] },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdBy", "createdAt"]
+    },
+    "FestivalSettings": {
+      "title": "FestivalSettings",
+      "description": "Public festival configuration and contact details.",
+      "type": "object",
+      "properties": {
+        "festivalName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "organization": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "tagline": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "websiteUrl": { "type": "string", "minLength": 5, "maxLength": 200 },
+        "address": { "type": "string", "minLength": 5, "maxLength": 240 },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 160 },
+        "phone": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "socialHandle": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "defaultEventTime": { "type": "string", "minLength": 3, "maxLength": 40 },
+        "festivalStatus": { "type": "string", "enum": ["upcoming", "live", "completed"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "festivalName",
+        "organization",
+        "tagline",
+        "websiteUrl",
+        "address",
+        "email",
+        "phone",
+        "socialHandle",
+        "defaultEventTime",
+        "festivalStatus",
+        "updatedAt"
+      ]
+    },
+    "ScreeningSession": {
+      "title": "ScreeningSession",
+      "description": "One of the four Thursday December 2026 screening sessions.",
+      "type": "object",
+      "properties": {
+        "sessionNumber": { "type": "integer" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "subtitle": { "type": "string", "maxLength": 160 },
+        "date": { "type": "string", "minLength": 10, "maxLength": 20, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "time": { "type": "string", "minLength": 3, "maxLength": 40 },
+        "isActive": { "type": "boolean" },
+        "votingOpen": { "type": "boolean" },
+        "hasStartedVoting": { "type": "boolean" },
+        "isCompleted": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "sessionNumber",
+        "title",
+        "subtitle",
+        "date",
+        "time",
+        "isActive",
+        "votingOpen",
+        "hasStartedVoting",
+        "isCompleted",
+        "updatedAt"
+      ]
+    },
+    "Film": {
+      "title": "Film",
+      "description": "A festival film assigned to a specific Thursday slot (max 3 per session).",
+      "type": "object",
+      "properties": {
+        "sessionId": { "type": "string", "minLength": 10, "maxLength": 20, "pattern": "^thursday-[1-4]$" },
+        "slotNumber": { "type": "integer" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "genre": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "director": { "type": "string", "maxLength": 120 },
+        "durationMinutes": { "type": "integer" },
+        "posterUrl": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "posterMode": { "type": "string", "enum": ["framed_image", "complete_poster"] },
+        "published": { "type": "boolean" },
+        "sessionActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "sessionId",
+        "slotNumber",
+        "title",
+        "description",
+        "genre",
+        "director",
+        "durationMinutes",
+        "posterUrl",
+        "published",
+        "sessionActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Participant": {
+      "title": "Participant",
+      "description": "Private participant record managed by admins.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "code": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[A-Z0-9-]+$" },
+        "codeHash": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "code", "codeHash", "active", "createdAt", "updatedAt"]
+    },
+    "ParticipantLookup": {
+      "title": "ParticipantLookup",
+      "description": "Hash-keyed verification entry allowing single-doc code lookup without exposing participant lists.",
+      "type": "object",
+      "properties": {
+        "participantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["participantId", "displayName", "active", "updatedAt"]
+    },
+    "Rating": {
+      "title": "Rating",
+      "description": "Private 1-5 star rating submitted by a verified participant for one film.",
+      "type": "object",
+      "properties": {
+        "sessionId": { "type": "string", "minLength": 10, "maxLength": 20, "pattern": "^thursday-[1-4]$" },
+        "filmId": { "type": "string", "minLength": 10, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "participantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "codeHash": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "score": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sessionId", "filmId", "participantId", "codeHash", "score", "createdAt"]
+    },
+    "RatingReceipt": {
+      "title": "RatingReceipt",
+      "description": "Scoreless receipt allowing participants to confirm which films they already rated.",
+      "type": "object",
+      "properties": {
+        "sessionId": { "type": "string", "minLength": 10, "maxLength": 20, "pattern": "^thursday-[1-4]$" },
+        "filmId": { "type": "string", "minLength": 10, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "codeHash": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "rated": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sessionId", "filmId", "codeHash", "rated", "createdAt"]
+    },
+    "Winner": {
+      "title": "Winner",
+      "description": "Randomly selected winner record for a Thursday session.",
+      "type": "object",
+      "properties": {
+        "sessionId": { "type": "string", "minLength": 10, "maxLength": 20, "pattern": "^thursday-[1-4]$" },
+        "sessionNumber": { "type": "integer" },
+        "sessionTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "sessionDate": { "type": "string", "minLength": 10, "maxLength": 20, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "winnerParticipantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "winnerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "eligibleCount": { "type": "integer" },
+        "drawProofHash": { "type": "string", "minLength": 16, "maxLength": 128 },
+        "published": { "type": "boolean" },
+        "drawnByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "drawnAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "sessionId",
+        "sessionNumber",
+        "sessionTitle",
+        "sessionDate",
+        "winnerParticipantId",
+        "winnerName",
+        "eligibleCount",
+        "drawProofHash",
+        "published",
+        "drawnByUid",
+        "drawnAt",
+        "updatedAt"
+      ]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable administrative audit trail.",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorEmail": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "targetType": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "details": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["action", "actorUid", "actorEmail", "targetType", "targetId", "details", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/Admin" },
+      "description": "Authorized admin accounts keyed by Firebase Auth UID."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/FestivalSettings" },
+      "description": "Festival configuration document at /settings/festival."
+    },
+    "/screeningSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/ScreeningSession" },
+      "description": "Four Thursday screening session records (thursday-1..4)."
+    },
+    "/films/{filmId}": {
+      "schema": { "$ref": "#/entities/Film" },
+      "description": "Film records keyed by {sessionId}_slot_{1..3}."
+    },
+    "/participants/{participantId}": {
+      "schema": { "$ref": "#/entities/Participant" },
+      "description": "Admin-only participant records with plaintext access codes."
+    },
+    "/participantLookup/{codeHash}": {
+      "schema": { "$ref": "#/entities/ParticipantLookup" },
+      "description": "Single-get lookup records keyed by SHA-256 hash of participant code."
+    },
+    "/ratings/{ratingId}": {
+      "schema": { "$ref": "#/entities/Rating" },
+      "description": "Private 1-5 star ratings keyed by {sessionId}_{filmId}_{participantId}."
+    },
+    "/ratingReceipts/{receiptId}": {
+      "schema": { "$ref": "#/entities/RatingReceipt" },
+      "description": "Scoreless rating receipts keyed by {sessionId}_{filmId}_{codeHash}."
+    },
+    "/winners/{sessionId}": {
+      "schema": { "$ref": "#/entities/Winner" },
+      "description": "One randomly selected winner per Thursday session."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable admin audit log entries."
+    }
+  }
+}
